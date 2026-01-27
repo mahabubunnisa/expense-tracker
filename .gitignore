@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+database.db
+backend/database.db
+.env
+.env.*
+.DS_Store
+run-servers.ps1

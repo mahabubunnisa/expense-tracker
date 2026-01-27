@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Expense Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="flex justify-center items-center min-h-screen bg-gradient-to-r from-blue-400 to-purple-500 p-4">
+
+    <div class="bg-white p-8 rounded-3xl shadow-2xl w-full max-w-xl flex flex-col items-center">
+
+        <div class="w-full flex items-center justify-between mb-6">
+            <h2 class="text-3xl font-bold text-gray-800">💰 Expense Tracker</h2>
+            <button id="logoutBtn" onclick="logout()"
+                class="bg-red-500 text-white px-4 py-2 rounded-xl hover:bg-red-600">Logout</button>
+        </div>
+
+        <!-- Inputs -->
+        <input id="amount" type="number" placeholder="Amount"
+            class="w-full p-3 border border-gray-300 rounded-xl mb-4 focus:outline-none focus:ring-2 focus:ring-purple-400">
+        <input id="category" type="text" placeholder="Category"
+            class="w-full p-3 border border-gray-300 rounded-xl mb-4 focus:outline-none focus:ring-2 focus:ring-purple-400">
+
+        <!-- Buttons -->
+        <div class="flex flex-col w-full gap-3 mb-4">
+            <button onclick="addExpense()"
+                class="w-full bg-purple-600 text-white p-3 rounded-xl font-semibold hover:bg-purple-700 transition duration-300">
+                Add Expense
+            </button>
+
+            <button onclick="sendMonthlyEmail()"
+                class="w-full bg-blue-600 text-white p-3 rounded-xl font-semibold hover:bg-blue-700 transition duration-300">
+                Email Monthly Report
+            </button>
+        </div>
+
+        <!-- Filter & Export -->
+        <div class="flex gap-2 w-full mb-4">
+            <select id="filter" onchange="showExpenses()"
+                class="flex-1 border p-3 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-400">
+                <option value="all">All Categories</option>
+            </select>
+
+            <button onclick="exportCSV()"
+                class="bg-green-600 text-white px-4 py-3 rounded-xl font-semibold hover:bg-green-700 transition duration-300">
+                Export Excel
+            </button>
+        </div>
+
+        <!-- Total -->
+        <p class="w-full text-right font-semibold mb-3 text-gray-700">
+            Total: ₹<span id="total">0</span>
+        </p>
+
+        <!-- History -->
+        <h3 class="text-xl font-bold w-full mb-2 text-gray-800">History</h3>
+        <ul id="list" class="border max-h-52 overflow-y-auto p-3 w-full rounded-xl mb-4"></ul>
+
+        <!-- Monthly Report -->
+        <h3 class="text-xl font-bold w-full mb-2 text-gray-800">Monthly Report</h3>
+        <ul id="monthly" class="border p-3 w-full rounded-xl mb-4"></ul>
+
+    </div>
+
+    <script>
+        // Require login and token: if missing, redirect to login page
+        const USER_ID_KEY = 'user_id';
+        const TOKEN_KEY = 'access_token';
+        const userId = localStorage.getItem(USER_ID_KEY);
+        const accessToken = localStorage.getItem(TOKEN_KEY);
+        if (!userId || !accessToken) {
+            // not logged in, redirect to login page
+            window.location.href = 'pages/login.html';
+        }
+
+        function getAuthHeaders(contentType = 'application/json') {
+            return {
+                'Content-Type': contentType,
+                'Authorization': 'Bearer ' + localStorage.getItem(TOKEN_KEY)
+            };
+        }
+
+        function logout() {
+            localStorage.removeItem(USER_ID_KEY);
+            // optionally remove other session keys
+            // redirect to login page
+            window.location.href = 'pages/login.html';
+        }
+
+        // When logged in, try to fetch server-side expenses for this user.
+        async function loadServerExpenses() {
+            try {
+                const res = await fetch(`http://127.0.0.1:5000/expenses/${userId}`, { headers: getAuthHeaders() });
+                if (!res.ok) throw new Error('Failed to fetch');
+                const serverExpenses = await res.json();
+                // server returns rows with id, user_id, amount, category, date
+                expenses = serverExpenses.map(e => ({ id: e.id, amount: e.amount, category: e.category, date: e.date }));
+                saveData();
+                updateFilter();
+                showExpenses();
+                showMonthly();
+            } catch (err) {
+                // offline or fetch failed — keep local cache
+                console.warn('Could not load server expenses, using local cache', err);
+                updateFilter();
+                showExpenses();
+                showMonthly();
+            }
+        }
+
+        // Per-user namespace for expenses so each user has their own list
+        const EXPENSES_KEY = `expenses_${userId}`;
+        let expenses = JSON.parse(localStorage.getItem(EXPENSES_KEY)) || [];
+
+        function saveData() {
+            localStorage.setItem(EXPENSES_KEY, JSON.stringify(expenses));
+        }
+
+        async function addExpense() {
+            let amount = document.getElementById("amount").value;
+            let category = document.getElementById("category").value;
+
+            if (amount === "" || category === "") {
+                alert("Enter amount and category");
+                return;
+            }
+
+            let dateTime = new Date().toLocaleString();
+
+            // Try to persist to server first. If offline or server fails, fallback to local only.
+            try {
+                const payload = { amount: amount, category: category, date: dateTime };
+                const res = await fetch('http://127.0.0.1:5000/expense', {
+                    method: 'POST',
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok) throw new Error('Server error');
+                const data = await res.json();
+                // server returns expense_id
+                const expenseObj = { id: data.expense_id, amount: amount, category: category, date: dateTime };
+                expenses.push(expenseObj);
+            } catch (err) {
+                console.warn('Server add failed, saving locally', err);
+                // local-only: id will be a timestamp prefix to avoid collisions
+                const localId = 'local-' + Date.now();
+                expenses.push({ id: localId, amount: amount, category: category, date: dateTime });
+            }
+
+            saveData();
+            showExpenses();
+            updateFilter();
+            showMonthly();
+
+            document.getElementById("amount").value = "";
+            document.getElementById("category").value = "";
+        }
+
+        function showExpenses() {
+            let list = document.getElementById("list");
+            let total = 0;
+            list.innerHTML = "";
+
+            let filter = document.getElementById("filter").value;
+
+            for (let i = 0; i < expenses.length; i++) {
+                if (filter !== "all" && expenses[i].category !== filter) continue;
+
+                total += Number(expenses[i].amount);
+
+                let li = document.createElement("li");
+                li.className = "border-b py-2";
+
+                li.innerHTML =
+                    `<span class="font-semibold">${expenses[i].category}</span> - ₹${expenses[i].amount}` +
+                    `<br><small class="text-gray-500">${expenses[i].date}</small>` +
+                    `<br>
+                    <button onclick="editExpense(${i})" class="text-blue-600 text-sm mr-2">Edit</button>
+                    <button onclick="deleteExpense(${i})" class="text-red-600 text-sm">Delete</button>`;
+
+                list.appendChild(li);
+            }
+
+            document.getElementById("total").innerText = total;
+        }
+
+        function updateFilter() {
+            let select = document.getElementById("filter");
+            select.innerHTML = '<option value="all">All Categories</option>';
+
+            let cats = [];
+
+            for (let i = 0; i < expenses.length; i++) {
+                if (!cats.includes(expenses[i].category)) {
+                    cats.push(expenses[i].category);
+                }
+            }
+
+            for (let i = 0; i < cats.length; i++) {
+                let opt = document.createElement("option");
+                opt.value = cats[i];
+                opt.innerText = cats[i];
+                select.appendChild(opt);
+            }
+        }
+
+        function showMonthly() {
+            let report = {};
+
+            for (let i = 0; i < expenses.length; i++) {
+                let d = new Date(expenses[i].date);
+                let key = (d.getMonth() + 1) + "-" + d.getFullYear();
+
+                if (!report[key]) report[key] = 0;
+                report[key] += Number(expenses[i].amount);
+            }
+
+            let ul = document.getElementById("monthly");
+            ul.innerHTML = "";
+
+            for (let m in report) {
+                let li = document.createElement("li");
+                li.innerText = m + " : ₹" + report[m];
+                ul.appendChild(li);
+            }
+        }
+
+        function exportCSV() {
+            let csv = "Category,Amount,Date\n";
+
+            for (let i = 0; i < expenses.length; i++) {
+                csv += `${expenses[i].category},${expenses[i].amount},${expenses[i].date}\n`;
+            }
+
+            let blob = new Blob([csv], { type: "text/csv" });
+            let url = URL.createObjectURL(blob);
+
+            let a = document.createElement("a");
+            a.href = url;
+            a.download = "expenses.csv";
+            a.click();
+        }
+
+        // Edit & Delete
+        async function deleteExpense(index) {
+            if (!confirm("Delete this expense?")) return;
+
+            const item = expenses[index];
+            // If item has local-' prefix it's on client only; otherwise remove on server
+            if (item.id && String(item.id).startsWith('local-')) {
+                expenses.splice(index, 1);
+                saveData();
+                updateFilter();
+                showExpenses();
+                showMonthly();
+                return;
+            }
+
+            try {
+                const res = await fetch(`http://127.0.0.1:5000/expense/${item.id}`, { method: 'DELETE', headers: getAuthHeaders() });
+                if (!res.ok) throw new Error('Delete failed');
+                expenses.splice(index, 1);
+                saveData();
+                updateFilter();
+                showExpenses();
+                showMonthly();
+            } catch (err) {
+                alert('Could not delete on server. Try again later.');
+                console.error(err);
+            }
+        }
+
+        async function editExpense(index) {
+            let newAmount = prompt("Enter new amount:", expenses[index].amount);
+            let newCategory = prompt("Enter new category:", expenses[index].category);
+
+            if (newAmount && newCategory) {
+                const item = expenses[index];
+                // If local-only, just update local
+                if (String(item.id).startsWith('local-')) {
+                    item.amount = newAmount;
+                    item.category = newCategory;
+                    saveData();
+                    updateFilter();
+                    showExpenses();
+                    showMonthly();
+                    return;
+                }
+
+                try {
+                    const payload = { amount: newAmount, category: newCategory, date: item.date };
+                    const res = await fetch(`http://127.0.0.1:5000/expense/${item.id}`, {
+                        method: 'PUT',
+                        headers: getAuthHeaders(),
+                        body: JSON.stringify(payload)
+                    });
+                    if (!res.ok) throw new Error('Update failed');
+                    item.amount = newAmount;
+                    item.category = newCategory;
+                    saveData();
+                    updateFilter();
+                    showExpenses();
+                    showMonthly();
+                } catch (err) {
+                    alert('Could not update on server. Try again later.');
+                    console.error(err);
+                }
+            }
+        }
+
+        // Email Monthly Report
+        function sendMonthlyEmail() {
+            let reportText = "Monthly Expense Report\n\n";
+            let report = {};
+
+            for (let i = 0; i < expenses.length; i++) {
+                let d = new Date(expenses[i].date);
+                let key = (d.getMonth() + 1) + "-" + d.getFullYear();
+
+                if (!report[key]) report[key] = 0;
+                report[key] += Number(expenses[i].amount);
+            }
+
+            for (let month in report) {
+                reportText += `${month} : ₹${report[month]}\n`;
+            }
+
+            let subject = encodeURIComponent("My Monthly Expense Report");
+            let body = encodeURIComponent(reportText);
+
+            window.location.href = `mailto:?subject=${subject}&body=${body}`;
+        }
+
+        // Initial load
+        updateFilter();
+        showExpenses();
+        showMonthly();
+        // Try to sync local-only items when online
+        window.addEventListener('online', syncLocalExpenses);
+        // Also attempt a sync at startup if we have connectivity
+        if (navigator.onLine) syncLocalExpenses();
+
+        async function syncLocalExpenses() {
+            // find local-only expenses with id starting 'local-'
+            const localItems = expenses.filter(e => String(e.id).startsWith('local-'));
+            if (!localItems.length) return;
+
+            try {
+                const res = await fetch('http://127.0.0.1:5000/sync', {
+                    method: 'POST',
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify({ expenses: localItems })
+                });
+                if (!res.ok) throw new Error('Sync failed');
+                const data = await res.json();
+                const mapping = data.mapping || {};
+
+                // replace local ids with server ids
+                let changed = false;
+                for (let i = 0; i < expenses.length; i++) {
+                    const id = expenses[i].id;
+                    if (mapping[id]) {
+                        expenses[i].id = mapping[id];
+                        changed = true;
+                    }
+                }
+
+                if (changed) {
+                    saveData();
+                    updateFilter();
+                    showExpenses();
+                    showMonthly();
+                }
+            } catch (err) {
+                console.warn('Sync failed', err);
+            }
+        }
+    </script>
+
+</body>
+
+</html>

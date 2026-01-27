@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Login</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="flex items-center justify-center min-h-screen bg-gradient-to-r from-blue-400 to-purple-500">
+
+    <form id="loginForm" class="bg-white p-8 rounded-3xl shadow-2xl w-96 flex flex-col items-center">
+        <h2 class="text-3xl font-bold mb-6 text-gray-800">Welcome Back</h2>
+
+        <!-- Email -->
+        <input type="email" placeholder="Email Address"
+            class="w-full p-3 border border-gray-300 rounded-xl mb-4 focus:outline-none focus:ring-2 focus:ring-purple-400">
+
+        <!-- Password with Eye -->
+        <div class="relative w-full mb-4">
+            <input id="loginPassword" type="password" placeholder="Password"
+                class="w-full p-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-400">
+
+            <button type="button" onclick="toggleLoginPassword()" class="absolute right-3 top-3 text-gray-500">
+                👁️
+            </button>
+        </div>
+
+        <!-- Phone (optional) -->
+        <input id="loginPhone" type="tel" placeholder="Phone (optional)"
+            class="w-full p-3 border border-gray-300 rounded-xl mb-4 focus:outline-none focus:ring-2 focus:ring-purple-400">
+
+        <!-- Carrier (optional) -->
+        <select id="loginCarrier"
+            class="w-full p-3 border border-gray-300 rounded-xl mb-4 focus:outline-none focus:ring-2 focus:ring-purple-400">
+            <option value="">Select carrier (optional)</option>
+            <option value="verizon">Verizon</option>
+            <option value="att">AT&amp;T</option>
+            <option value="tmobile">T-Mobile</option>
+            <option value="sprint">Sprint</option>
+        </select>
+
+        <!-- Login Button -->
+        <button type="submit"
+            class="w-full bg-purple-600 text-white p-3 rounded-xl font-semibold hover:bg-purple-700 transition duration-300 mb-4">
+            Login
+        </button>
+
+        <p class="text-gray-500 mb-2">Or login with</p>
+
+        <!-- Social Buttons -->
+        <div class="flex gap-4 mb-4">
+            <button class="bg-blue-600 text-white p-3 rounded-xl hover:bg-blue-700 transition duration-300">
+                Google
+            </button>
+            <button class="bg-blue-800 text-white p-3 rounded-xl hover:bg-blue-900 transition duration-300">
+                Facebook
+            </button>
+        </div>
+
+        <p class="text-gray-500 text-sm">
+            Don't have an account?
+            <a href="signup.html" class="text-purple-700 font-semibold hover:underline">Signup</a>
+        </p>
+    </form>
+
+
+    <!-- Simple JavaScript -->
+    <script>
+        function toggleLoginPassword() {
+            const pass = document.getElementById("loginPassword");
+
+            if (pass.type === "password") {
+                pass.type = "text";
+            } else {
+                pass.type = "password";
+            }
+        }
+    </script>
+    <script src="static/js/auth.js"></script>
+    <script>
+        document.getElementById('loginForm').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const email = document.querySelector('input[placeholder="Email Address"]').value;
+            const password = document.getElementById('loginPassword').value;
+            const phone = document.getElementById('loginPhone').value.trim();
+            const carrier = document.getElementById('loginCarrier').value;
+
+            const payload = { email, password };
+            if (phone) payload.phone = phone;
+            if (carrier) payload.carrier = carrier;
+
+            try {
+                const res = await fetch('http://127.0.0.1:5000/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await res.json();
+                alert(data.message || 'Login response received');
+                if (res.ok) {
+                    // store user id and access token, then go to main index where the expense UI is located
+                    if (data.user_id) localStorage.setItem('user_id', data.user_id);
+                    if (data.access_token) localStorage.setItem('access_token', data.access_token);
+                    // login.html lives in pages/, index.html is one level up
+                    window.location.href = '../index.html';
+                }
+            } catch (err) {
+                console.error(err);
+                alert('Login failed — check console');
+            }
+        });
+    </script>
+
+
+</body>
+
+</html>

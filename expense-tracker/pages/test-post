@@ -1,0 +1,6 @@
+<!doctype html>
+<form method="post" action="http://127.0.0.1:5000/login">
+  <input name="email" placeholder="email" />
+  <input name="password" placeholder="password" />
+  <button type="submit">Send POST to /login</button>
+</form>

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Signup</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="flex items-center justify-center min-h-screen bg-gradient-to-r from-blue-400 to-purple-500">
+
+    <form id="signupForm" class="bg-white p-8 rounded-3xl shadow-2xl w-96 flex flex-col items-center">
+
+        <h2 class="text-3xl font-bold mb-6 text-gray-800">Create Account</h2>
+
+        <!-- Name -->
+        <input type="text" placeholder="Full Name"
+            class="w-full p-3 border border-gray-300 rounded-xl mb-4 focus:outline-none focus:ring-2 focus:ring-purple-400">
+
+        <!-- Email -->
+        <input type="email" placeholder="Email Address"
+            class="w-full p-3 border border-gray-300 rounded-xl mb-4 focus:outline-none focus:ring-2 focus:ring-purple-400">
+
+        <!-- Password with Eye -->
+        <div class="relative w-full mb-4">
+            <input id="password" type="password" placeholder="Password"
+                class="w-full p-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-400">
+
+            <button type="button" onclick="togglePassword()" class="absolute right-3 top-3 text-gray-500">
+                👁️
+            </button>
+        </div>
+
+        <!-- Phone (optional) -->
+        <input id="phone" type="tel" placeholder="Phone (optional)"
+            class="w-full p-3 border border-gray-300 rounded-xl mb-4 focus:outline-none focus:ring-2 focus:ring-purple-400">
+
+        <!-- Carrier (optional) -->
+        <select id="carrier"
+            class="w-full p-3 border border-gray-300 rounded-xl mb-4 focus:outline-none focus:ring-2 focus:ring-purple-400">
+            <option value="">Select carrier (optional)</option>
+            <option value="verizon">Verizon</option>
+            <option value="att">AT&amp;T</option>
+            <option value="tmobile">T-Mobile</option>
+            <option value="sprint">Sprint</option>
+        </select>
+
+        <!-- Signup Button -->
+        <button type="submit"
+            class="w-full bg-purple-600 text-white p-3 rounded-xl font-semibold hover:bg-purple-700 transition duration-300 mb-4">
+            Signup
+        </button>
+
+
+        <p class="text-gray-500 mb-2">Or signup with</p>
+
+        <!-- Social Buttons -->
+        <div class="flex gap-4">
+            <button class="bg-blue-600 text-white p-3 rounded-xl hover:bg-blue-700 transition duration-300">
+                Google
+            </button>
+            <button class="bg-blue-800 text-white p-3 rounded-xl hover:bg-blue-900 transition duration-300">
+                Facebook
+            </button>
+        </div>
+
+        <p class="text-gray-500 mt-6 text-sm">
+            Already have an account?
+            <a href="login.html" class="text-purple-700 font-semibold hover:underline">Login</a>
+        </p>
+    </form>
+
+
+    <!-- Simple JavaScript -->
+    <script>
+        function togglePassword() {
+            const pass = document.getElementById("password");
+
+            if (pass.type === "password") {
+                pass.type = "text";
+            } else {
+                pass.type = "password";
+            }
+        }
+    </script>
+    <script src="static/js/auth.js"></script>
+    <script>
+        document.getElementById("signupForm").addEventListener("submit", async function (e) {
+            e.preventDefault(); // stop refresh
+
+            const name = document.querySelector('input[placeholder="Full Name"]').value;
+            const email = document.querySelector('input[placeholder="Email Address"]').value;
+            const password = document.querySelector('input[placeholder="Password"]').value;
+            const phone = document.getElementById('phone').value.trim();
+            const carrier = document.getElementById('carrier').value;
+
+            const payload = { email, password };
+            if (name) payload.name = name;
+            if (phone) payload.phone = phone;
+            if (carrier) payload.carrier = carrier;
+
+            try {
+                const response = await fetch("http://127.0.0.1:5000/signup", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+                alert(result.message || 'Signup completed');
+                if (response.ok) {
+                    // optionally redirect to login
+                    window.location.href = 'login.html';
+                }
+            } catch (err) {
+                console.error(err);
+                alert('Failed to signup — check console for details');
+            }
+        });
+    </script>
+
+
+
+</body>
+
+</html>
