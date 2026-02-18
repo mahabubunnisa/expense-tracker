@@ -1,9 +1,31 @@
-.venv/
+# OS junk
+Thumbs.db
+desktop.ini
+
+# IDE/editor
+.vscode/
+.idea/
+
+# Node (if present)
+node_modules/
+dist/
+build/
+
+# Python (if present)
 __pycache__/
 *.pyc
-database.db
-backend/database.db
+env/
+venv/
+
+# Environment files
 .env
-.env.*
+*.env
+
+# Logs
+*.log
+npm-debug.log*
+yarn-error.log
+
+# Misc
 .DS_Store
 run-servers.ps1
